@@ -1,0 +1,2241 @@
+/* ==========================================================================
+   QKD Secure Chat - foglio di stile
+   Indice:
+     1. Variabili (design token)
+     2. Reset e base
+     3. Utility
+     4. Struttura della pagina
+     5. Pulsanti
+     6. Campi dei form
+     7. Badge dei livelli e stati
+     8. Schermata di configurazione
+     9. Finestra, schede e barra del contatto
+    10. Badge con icona, orari e pulsanti con icona
+    11. Chat
+    12. Cartella condivisa
+    13. Finestre di dialogo
+    14. Responsive
+    15. Tema scuro e preferenze dell'utente
+    16. Interruttore del tema
+   ========================================================================== */
+
+
+/* ==========================================================================
+   1. VARIABILI (design token)
+   Tutti i colori, le distanze e i raggi stanno qui. Cambiando un valore si
+   cambia l'intera interfaccia. L'aspetto si ispira allo stile Apple (pulsanti
+   a pillola, controlli segmentati, fumetti blu e grigi) senza usarne loghi,
+   icone o font: il carattere è quello già installato nel dispositivo.
+   ========================================================================== */
+:root {
+  /* Colori di base */
+  --color-bg: #f5f5f7;
+  --color-surface: #ffffff;
+  --color-surface-alt: #f2f2f7;
+  --color-border: #e3e3e8;
+  --color-text: #1d1d1f;
+  --color-muted: #6e6e73;
+
+  /* Colori d'azione */
+  --color-primary: #0071e3;
+  --color-primary-dark: #0066cc;
+  --color-success: #1d7a35;
+  --color-danger: #d70015;
+  --color-info: #0e7490;
+
+  /* Versioni "per il testo" dei colori d'azione. Un colore adatto come SFONDO di un
+     pulsante (testo bianco sopra) non è detto che si legga bene come COLORE DI TESTO
+     su uno sfondo scuro: per questo il tema scuro li ridefinisce separatamente. */
+  --color-success-text: #1d7a35;
+  --color-danger-text: #d70015;
+
+  /* Dice al browser che la pagina supporta entrambi i temi: adatta da solo
+     scrollbar, menu a tendina e controlli nativi. */
+  color-scheme: light dark;
+
+  /* Un colore per ogni livello di sicurezza QKD:
+     --l1 sfondo del badge, --l1-text colore del testo, --l1-border bordo */
+  --l1-bg: #f1e6fb;   --l1-text: #6b2ca0;   --l1-border: transparent;   /* L1 OTP: viola */
+  --l2-bg: #e3f0ff;   --l2-text: #0058b0;   --l2-border: transparent;   /* L2 Ratchet: blu */
+  --l3-bg: #ddf5f1;   --l3-text: #0b6b61;   --l3-border: transparent;   /* L3 PQ Hybrid: verde acqua */
+
+  /* Tipografia */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-mono: Consolas, "SFMono-Regular", Menlo, monospace;
+
+  /* Scala delle distanze (multipli di 4px) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+
+  /* Forma */
+  --radius: 18px;                /* schede, finestre, riquadri */
+  --radius-sm: 10px;             /* campi, pulsanti, controlli */
+  --radius-lg: 24px;             /* la scheda principale della configurazione */
+
+  /* Tinta chiara del colore principale: sfondo dei logo, delle scelte attive, dei riquadri.
+     Calcolata dalle altre variabili, quindi segue da sola il tema chiaro e scuro. */
+  --accent-soft: color-mix(in srgb, var(--color-primary) 12%, var(--color-surface));
+  --shadow: 0 1px 3px rgb(0 0 0 / 5%), 0 12px 40px rgb(0 0 0 / 8%);
+
+  /* Larghezza massima del contenuto */
+  --content-width: 64rem;
+
+  /* Riempimenti grigi trasparenti, tessera dei controlli segmentati, fumetti della chat */
+  --fill: rgb(118 118 128 / 12%);          /* grigio trasparente di pulsanti e controlli */
+  --separator: color-mix(in srgb, var(--color-text) 15%, transparent); /* linee sottilissime tra i livelli: il colore del testo molto trasparente, così si vedono allo stesso modo su ogni sfondo e in tutti e due i temi */
+  --fill-strong: rgb(118 118 128 / 22%);
+  --thumb: #ffffff;                        /* la "tessera" che segna la scelta attiva */
+  --bubble-peer: #e9e9eb;
+  --bubble-mine: #0071e3;
+  --shadow-thumb: 0 1px 2px rgb(0 0 0 / 10%), 0 3px 8px rgb(0 0 0 / 10%);
+}
+
+
+/* ==========================================================================
+   2. RESET E BASE
+   ========================================================================== */
+
+/* Con box-sizing: border-box la larghezza di un elemento comprende padding e
+   bordo: i calcoli diventano molto più prevedibili. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* Un attributo [hidden] vale display:none, ma qualsiasi regola CSS con
+   "display" (flex, grid...) lo sovrascrive. Questa riga lo rende sempre
+   vincente, e il JS può contare su hidden per mostrare/nascondere. */
+[hidden] {
+  display: none !important;
+}
+
+html {
+  /* 100% = la dimensione di testo scelta dall'utente nel browser (di solito 16px).
+     Usando rem rispettiamo chi ha impostato un testo più grande. */
+  font-size: 100%;
+  height: 100%;                 /* la pagina è alta quanto lo schermo... */
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;             /* ...e non scorre: le parti lunghe scorrono DENTRO la finestra */
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.5;
+  letter-spacing: -0.008em;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, p {
+  margin: 0;
+}
+
+h1 { font-size: 1.5rem;  line-height: 1.25; }
+h2 { font-size: 1.25rem; line-height: 1.3; }
+h3 { font-size: 1.05rem; line-height: 1.3; }
+
+h1, h2, h3 {
+  letter-spacing: -0.02em;
+}
+
+ol, ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;             /* i marcatori li decidiamo noi nei singoli componenti */
+}
+
+a {
+  color: var(--color-primary-dark);
+}
+
+/* Indicatore di focus ben visibile per chi naviga con la tastiera.
+   :focus-visible lo mostra solo con la tastiera, non ai click del mouse. */
+:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--color-primary) 70%, transparent);
+  outline-offset: 2px;
+}
+
+/* Barre di scorrimento sottili, senza frecce, che restano dentro i riquadri.
+   Quella standard di Windows arriva fino al bordo e "buca" gli angoli arrotondati.
+   Chrome, Edge e Safari si personalizzano con ::-webkit-scrollbar. */
+::-webkit-scrollbar {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--color-muted);
+  background-clip: padding-box;  /* il colore si ferma prima del bordo trasparente: la barra sembra più sottile */
+  border: 3px solid transparent;
+  border-radius: 999px;
+}
+
+/* Nei riquadri con angoli arrotondati la corsa della barra si ferma prima delle curve. */
+#setup-view::-webkit-scrollbar-track,
+[role="tabpanel"]::-webkit-scrollbar-track,
+dialog::-webkit-scrollbar-track {
+  margin-block: var(--radius-lg);
+}
+
+/* Firefox non conosce ::-webkit-scrollbar e usa le proprietà standard.
+   Vanno date solo a lui: in Chrome annullerebbero le regole qui sopra. */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-muted) transparent;
+  }
+}
+
+
+/* ==========================================================================
+   3. UTILITY
+   ========================================================================== */
+
+/* Nasconde alla vista ma lascia il contenuto ai lettori di schermo.
+   NON usare display:none, che lo nasconderebbe anche a loro. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Testo di aiuto sotto i campi */
+.hint {
+  font-size: 0.875rem;
+  color: var(--color-muted);
+}
+
+
+/* ==========================================================================
+   4. STRUTTURA DELLA PAGINA
+   ========================================================================== */
+
+/* Il contenuto è centrato e con larghezza massima ("max-width + margin auto" è il modo classico
+   per centrare un blocco). <main> occupa tutta l'altezza rimasta ed è un contenitore flex in
+   colonna: così la scheda di configurazione, con "margin: auto", si centra da sola in verticale
+   e in orizzontale. */
+main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;                 /* permette a <main> di restringersi: senza, i contenuti lo allungherebbero oltre lo schermo */
+  width: 100%;
+  max-width: var(--content-width);
+  margin-inline: auto;
+  padding: var(--space-5) var(--space-4);
+}
+
+/* La schermata dell'app riempie <main>; dentro, la finestra fa lo stesso */
+#app-view {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  width: 100%;
+}
+
+/* Barra "Demo" in cima alla pagina: la crea js/mock.js, e sparisce insieme alla simulazione.
+   Dice che dati e risposte sono simulati e ha il menu "Simula un evento" per provare i casi
+   che produrrà il backend vero (connessione persa, ticket scaduto...). */
+.demo-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-1) var(--space-4);
+  background: var(--fill-strong);   /* grigio neutro: il viola farebbe pensare a L1 */
+  color: var(--color-text);
+  font-size: 0.82rem;
+}
+
+.demo-bar p {
+  margin: 0;
+}
+
+.demo-bar__menu {
+  position: relative;            /* l'elenco si apre sotto, sopra il resto della pagina */
+}
+
+.demo-bar__menu summary {
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.demo-bar__list {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  left: 50%;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: max-content;
+  max-width: min(22rem, 90vw);
+  padding: 4px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 25%);
+  transform: translateX(-50%);   /* centrato sotto "Simula un evento" */
+}
+
+.demo-bar__list button {
+  justify-content: flex-start;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-text);
+  font-weight: 400;
+  text-align: left;
+}
+
+.demo-bar__list button:hover {
+  background: var(--fill);
+}
+
+/* ==========================================================================
+   5. PULSANTI
+   Un pulsante senza classe ha l'aspetto "secondario" (grigio). Le classi
+   btn-primary, btn-success, btn-info e btn-danger cambiano solo il colore.
+   ========================================================================== */
+
+button {
+  /* i pulsanti non ereditano il font del body: va detto esplicitamente */
+  font: inherit;
+  font-weight: 500;
+  font-size: 0.9rem;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--fill);
+  color: var(--color-text);
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+
+button:hover:not(:disabled) {
+  background: var(--fill-strong);
+  border-color: transparent;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Pulsanti colorati: usano una variabile locale --btn per non ripetere il codice */
+.btn-primary { --btn: var(--color-primary); }
+.btn-success { --btn: var(--color-primary); }   /* la conferma ha lo stesso blu del pulsante principale */
+.btn-info    { --btn: var(--color-info); }
+.btn-danger  { --btn: var(--color-danger); }
+
+.btn-primary,
+.btn-success,
+.btn-info,
+.btn-danger {
+  background: var(--btn);
+  border-color: var(--btn);
+  color: #fff;
+}
+
+.btn-primary:hover:not(:disabled),
+.btn-success:hover:not(:disabled),
+.btn-info:hover:not(:disabled),
+.btn-danger:hover:not(:disabled) {
+  /* color-mix mescola due colori: qui scurisce il colore del pulsante del 15% */
+  background: color-mix(in srgb, var(--btn), black 15%);
+  border-color: color-mix(in srgb, var(--btn), black 15%);
+}
+
+/* Piccolo "affondo" quando si preme */
+.btn-primary:active:not(:disabled),
+.btn-success:active:not(:disabled),
+.btn-danger:active:not(:disabled),
+.btn-icon:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+
+/* ==========================================================================
+   6. CAMPI DEI FORM
+   ========================================================================== */
+
+label {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+input[type="text"],
+select,
+textarea {
+  width: 100%;
+  font: inherit;
+  padding: 0.6rem 0.85rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+input[type="text"]:hover:not(:disabled):not([readonly]),
+select:hover:not(:disabled),
+textarea:hover {
+  border-color: var(--color-muted);
+}
+
+input:disabled,
+select:disabled,
+textarea:disabled {
+  background: var(--color-surface-alt);
+  color: var(--color-muted);
+  cursor: not-allowed;
+}
+
+input[type="text"]:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 4px solid color-mix(in srgb, var(--color-primary) 35%, transparent);
+  outline-offset: 0;
+  border-color: var(--color-primary);
+}
+
+/* Campo a sola lettura (es. percorso della cartella): sfondo diverso, ma si può selezionare */
+input[readonly] {
+  background: var(--color-surface-alt);
+}
+
+/* L'area di testo cresce da sola con quello che contiene, così si vede sempre tutto il testo:
+   field-sizing: content la fa alta quanto il contenuto, min-height la tiene almeno di 3 righe.
+   Niente maniglia per ridimensionarla a mano (resize: none): non serve più.
+   I browser che non conoscono field-sizing usano il piccolo aiuto in app.js (sezione 6). */
+textarea {
+  field-sizing: content;
+  min-height: calc(3lh + 1.2rem + 2px);   /* 3 righe (lh = altezza di una riga) + margini interni + bordo */
+  resize: none;
+  overflow: hidden;              /* niente barra di scorrimento: il campo è già alto quanto il testo */
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--color-muted);
+  opacity: 1;
+}
+
+/* Un campo con la sua etichetta e il suo suggerimento: uno sotto l'altro */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-3);
+}
+
+/* Interruttori/caselle con etichetta a fianco (class="switch") */
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 400;
+  cursor: pointer;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  /* accent-color colora i controlli nativi con il colore del tema, senza ridisegnarli */
+  accent-color: var(--color-primary);
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+}
+
+/* Le caselle "interruttore" sono disegnate come interruttori a scorrimento. Resta una vera
+   casella di spunta: cambia solo il disegno. */
+.switch input[type="checkbox"] {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 2.4rem;
+  height: 1.45rem;
+  border-radius: 999px;
+  background: var(--fill-strong);
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.switch input[type="checkbox"]::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: calc(1.45rem - 4px);
+  height: calc(1.45rem - 4px);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 30%);
+  transition: transform 0.2s;
+}
+
+.switch input[type="checkbox"]:checked {
+  background: #34c759;
+}
+
+.switch input[type="checkbox"]:checked::before {
+  transform: translateX(0.95rem);
+}
+
+
+/* ==========================================================================
+   7. BADGE DEI LIVELLI E STATI
+   ========================================================================== */
+
+.badge {
+  display: inline-block;
+  padding: 0.1rem 0.6rem;
+  border: 1px solid transparent;
+  border-radius: 999px;          /* un raggio enorme dà la forma a "pillola" */
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;           /* il badge non va mai a capo */
+}
+
+.badge--l1 { background: var(--l1-bg); color: var(--l1-text); border-color: var(--l1-border); }
+.badge--l2 { background: var(--l2-bg); color: var(--l2-text); border-color: var(--l2-border); }
+.badge--l3 { background: var(--l3-bg); color: var(--l3-text); border-color: var(--l3-border); }
+
+/* Messaggio di stato (es. "Non registrato", "Connesso a bob") */
+.status {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.status--success { color: var(--color-success-text); }
+.status--error   { color: var(--color-danger-text); }
+.status--pending { color: var(--color-muted); }      /* operazione in corso (es. connessione) */
+
+/* Messaggio d'errore sotto un campo del modulo */
+.field-error {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-danger-text);
+}
+
+/* Campo non valido: bordo rosso. Il JS imposta aria-invalid="true", che serve anche ai
+   lettori di schermo ("non valido"): un solo attributo per accessibilità e aspetto. */
+input[aria-invalid="true"],
+textarea[aria-invalid="true"] {
+  border-color: var(--color-danger-text);
+}
+
+
+/* ==========================================================================
+   8. SCHERMATA DI CONFIGURAZIONE (#setup-view)
+   ========================================================================== */
+
+/* La configurazione è una scheda centrata e stretta: un modulo largo sarebbe scomodo da
+   leggere. "margin: auto" dentro il <main> (flex in colonna) la centra in entrambe le direzioni. */
+#setup-view {
+  width: min(100%, 28rem);
+  max-height: 100%;
+  overflow-y: auto;              /* se è più alta dello schermo (impostazioni avanzate aperte) scorre lei, non la pagina */
+  margin: auto;
+  padding: var(--space-6) var(--space-5) var(--space-5);
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+
+/* --- Icone ---
+   Un'icona è un <svg class="icon"> che richiama un simbolo dello sprite con <use>.
+   Disegnata con il solo contorno: prende il colore del testo e si adatta ai temi. */
+.icon {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon--lg {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+/* Lo sprite occupa zero spazio ma deve esistere nella pagina */
+.icon-sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+/* --- Logo e nome dell'app --- */
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+
+.brand__logo {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 28%;
+  background: linear-gradient(160deg, #3aa0ff, #0062d6);
+  color: #fff;
+  box-shadow: 0 6px 16px rgb(0 113 227 / 30%);
+}
+
+.brand__name {
+  font-size: 1.4rem;
+  line-height: 1.2;
+}
+
+.brand__tagline {
+  font-size: 0.95rem;
+  color: var(--color-muted);
+}
+
+/* --- Campi della configurazione --- */
+#setup-form .field {
+  margin-top: var(--space-4);
+}
+
+/* Titolo di un campo: vale sia per <label> sia per <span> (quando non c'è un input da collegare) */
+.field__label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+#setup-form .hint {
+  margin-top: 0;
+}
+
+/* Riquadro di stato ("alice · iscrizione caricata"): cambia colore e icona con lo stato */
+.chip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-alt);
+  font-weight: 500;
+}
+
+.chip--ok .icon      { color: var(--color-success-text); }
+.chip--error .icon   { color: var(--color-danger-text); }
+.chip--pending .icon { color: var(--color-muted); animation: spin 1s linear infinite; }
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* --- Controllo segmentato (Attendo / Mi collego) ---
+   Sono due veri radio: l'input è invisibile ma copre tutta l'etichetta, quindi il clic, le
+   frecce da tastiera e il lettore di schermo funzionano senza JavaScript. */
+.seg {
+  position: relative;            /* la tessera che segna la scelta attiva (vedi .tabs::before) si posiziona rispetto alla barra */
+  display: flex;
+  overflow: hidden;              /* gli angoli arrotondati ritagliano le scelte interne */
+  border-radius: 12px;
+  background: var(--fill);
+  gap: 2px;
+  padding: 3px;
+}
+
+.seg__item {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: 0.55rem var(--space-2);
+  border-radius: 9px;
+  font-weight: 500;
+  text-align: center;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+/* Nella schermata iniziale la scelta con il testo più lungo prende più spazio e non va a capo. */
+#setup-form .seg__item {
+  flex-basis: auto;
+}
+
+.seg__item input {
+  position: absolute;
+  inset: 0;                      /* top, right, bottom, left = 0: copre tutta l'etichetta */
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.seg__item:hover {
+  background: var(--fill);
+}
+
+/* :has() seleziona l'etichetta in base al radio che contiene. Lo sfondo chiaro non sta qui:
+   è la tessera che scorre (vedi .tabs::before) */
+.seg__item:has(input:checked) {
+  background: transparent;
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.seg__item:has(input:focus-visible) {
+  outline: 3px solid var(--color-primary);
+  outline-offset: -3px;
+}
+
+/* --- Impostazioni avanzate (<details>) --- */
+.adv {
+  margin-top: var(--space-4);
+}
+
+.adv summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  font-weight: 500;
+  color: var(--color-muted);
+  cursor: pointer;
+  list-style: none;              /* toglie il triangolino predefinito: ne mettiamo uno nostro */
+}
+
+.adv summary::-webkit-details-marker {
+  display: none;                 /* lo stesso, per Safari */
+}
+
+.adv__chevron {
+  transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.adv[open] .adv__chevron {
+  transform: rotate(90deg);
+}
+
+/* Apertura scorrevole: la parte nascosta del <details> (::details-content) passa da altezza 0
+   ad "alta quanto serve" (auto) e intanto compare piano (opacity). interpolate-size permette al
+   browser di animare fino a "auto". Durata 0,3 s: parte decisa e arriva morbida.
+   content-visibility è il modo in cui il browser nasconde la parte chiusa: con allow-discrete
+   resta visibile finché la chiusura non è finita.
+   Nei browser che non conoscono ::details-content la sezione si apre di scatto, come prima;
+   con "riduci animazioni" attivo nel sistema non c'è movimento. */
+@media (prefers-reduced-motion: no-preference) {
+  .adv {
+    interpolate-size: allow-keywords;
+  }
+
+  .adv::details-content {
+    height: 0;
+    overflow: clip;
+    overflow-clip-margin: 6px;     /* taglia solo 6px più in là del bordo: l'alone azzurro dei campi attivi (4px) resta intero */
+    opacity: 0;
+    transition: height 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+                opacity 0.3s ease-out,
+                content-visibility 0.3s allow-discrete;
+  }
+
+  .adv[open]::details-content {
+    height: auto;
+    opacity: 1;
+  }
+}
+
+.adv__body {
+  margin-top: var(--space-2);
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--color-border);
+}
+
+/* Il pulsante sotto un campo si stacca e non si allunga */
+.adv .field > button {
+  align-self: flex-start;
+  margin-top: var(--space-2);
+}
+
+/* Separatore "oppure" con una linea per lato.
+   Gli pseudo-elementi ::before e ::after creano le due linee senza HTML in più. */
+.separator {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  color: var(--color-muted);
+  font-size: 0.85rem;
+  letter-spacing: 0;
+}
+
+.separator::before,
+.separator::after {
+  content: "";
+  flex: 1;                      /* le due linee si dividono lo spazio rimasto */
+  height: 1px;
+  background: var(--color-border);
+}
+
+#enroll-status {
+  margin-top: var(--space-3);
+}
+
+/* Pulsante a tutta larghezza: l'azione principale della schermata */
+.btn-block {
+  width: 100%;
+}
+
+#start-btn {
+  margin-top: var(--space-5);
+  padding: 0.8rem var(--space-4);
+  font-size: 1rem;
+}
+
+/* ==========================================================================
+   9. FINESTRA, SCHEDE E BARRA DEL CONTATTO
+   ========================================================================== */
+
+/* La "finestra" dell'app: una scheda con angoli arrotondati che contiene schede, contatto e pannelli */
+.window {
+  position: relative;            /* contiene gli elementi "visually-hidden" (position: absolute) dei messaggi: senza, sfuggirebbero ai contenitori scorrevoli e allungherebbero la pagina */
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;              /* gli angoli arrotondati ritagliano anche i contenuti */
+  background: var(--color-surface);
+  border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+
+/* --- Schede (le attiva la logica in app.js, lo stile legge aria-selected) --- */
+.tabbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  background: color-mix(in srgb, var(--color-surface-alt) 60%, var(--color-surface));
+}
+
+.tabs {
+  position: relative;            /* la tessera qui sotto si posiziona rispetto alla barra */
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--fill);
+}
+
+/* La tessera chiara che segna la scelta attiva, nelle schede, nei livelli e nella modalità. È una sola
+   per tutta la barra, così può scorrere da una scelta all'altra. Posizione e larghezza le misura
+   app.js e le scrive in --thumb-x e --thumb-w. */
+.tabs::before,
+.seg::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  width: var(--thumb-w, 0);
+  border-radius: 9px;
+  background: var(--thumb);
+  box-shadow: var(--shadow-thumb);
+  transform: translateX(var(--thumb-x, 0));
+}
+
+/* Scorre solo quando si cambia scelta (classe messa dal JS): se cambia la larghezza della
+   finestra del browser, la tessera deve seguire subito la sua scelta. */
+.tabs.is-sliding::before,
+.seg.is-sliding::before {
+  transition: transform 0.28s ease-in-out, width 0.28s ease-in-out;
+}
+
+/* Le schede sono <button>, ma le togliamo l'aspetto da pulsante */
+.tabs [role="tab"] {
+  position: relative;            /* tiene icona e testo sopra la tessera */
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0.4rem 1rem;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--color-text);
+  font-size: 0.92rem;
+}
+
+.tabs [role="tab"]:hover:not(:disabled) {
+  background: transparent;
+  border-color: transparent;
+  color: var(--color-text);
+}
+
+/* Contatore di file sulla scheda "Cartella condivisa" */
+.tab__count {
+  min-width: 1.5rem;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: var(--color-primary);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.5rem;
+  text-align: center;
+}
+
+/* I pannelli delle schede non hanno bordo proprio: li contiene già la finestra */
+[role="tabpanel"] {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;              /* se non c'è abbastanza altezza, scorre il pannello e NON la pagina */
+  background: transparent;
+}
+
+/* Il pannello della cartella si dà da solo i margini interni (la chat li ha nelle sue parti) */
+#folder-panel {
+  padding: var(--space-4);
+}
+
+/* --- Barra del contatto: avatar, nome, stato, pad L1 --- */
+.peer-bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;               /* su schermi stretti il pad va su una riga sua */
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #8e94a3, #666b78);
+  color: #fff;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.peer-bar__info {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.peer-bar__name {
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.peer-bar .status {
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+/* Pallino di stato: prende il colore del testo (currentColor), quindi diventa
+   verde, grigio o rosso insieme alla frase, senza regole in più. */
+.status__dot {
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-right: var(--space-1);
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.peer-bar__me {
+  font-weight: 400;
+  color: var(--color-muted);
+}
+
+.peer-bar__me strong {
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+/* Pad L1: etichetta e valore sopra, barra sotto */
+.pad {
+  flex: 1 1 14rem;
+  max-width: 20rem;
+  margin-left: auto;             /* in un flex, margin-left:auto spinge l'elemento a destra */
+}
+
+.pad__top {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-1);
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+
+.pad__top label {
+  font-weight: 500;
+}
+
+.pad__top span {
+  white-space: nowrap;
+}
+
+/* Il <meter> è un elemento nativo con la sua grafica: per cambiarla servono gli pseudo-elementi
+   dei motori dei browser (-webkit- per Chrome e Safari, -moz- per Firefox). Un colore per stato:
+   viola (L1) quando il pad è buono, ambra quando scende, rosso quando è quasi finito. */
+.pad meter {
+  display: block;
+  width: 100%;
+  height: 0.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-muted) 25%, var(--color-surface));
+}
+
+.pad meter::-webkit-meter-bar {
+  height: 0.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-muted) 25%, var(--color-surface));
+  box-shadow: none;
+}
+
+.pad meter::-webkit-meter-optimum-value        { border-radius: 999px; background: var(--l1-text); }
+.pad meter::-webkit-meter-suboptimum-value     { border-radius: 999px; background: #d97706; }
+.pad meter::-webkit-meter-even-less-good-value { border-radius: 999px; background: var(--color-danger); }
+
+.pad meter::-moz-meter-bar                     { border-radius: 999px; background: var(--l1-text); }
+.pad meter:-moz-meter-sub-optimum::-moz-meter-bar      { background: #d97706; }
+.pad meter:-moz-meter-sub-sub-optimum::-moz-meter-bar  { background: var(--color-danger); }
+
+.pad meter,
+.pad meter::-webkit-meter-bar {
+  height: 0.375rem;
+  background: var(--fill-strong);
+}
+
+
+/* ==========================================================================
+   10. BADGE CON ICONA, ORARI E PULSANTI CON ICONA
+   ========================================================================== */
+
+/* I badge dei livelli ora contengono un'icona: si dispongono in riga */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.icon--sm {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* Cifre di larghezza uguale (le colonne non "ballano") e orari mai spezzati su due righe */
+time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Pulsante quadrato con la sola icona (graffetta, ecc.): il nome lo dà l'aria-label */
+.btn-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  padding: 0;
+  height: 2.75rem;
+  color: var(--color-primary-dark);
+}
+
+/* Pulsante principale con icona (es. "Invia"): in flex icona e testo si allineano al centro.
+   Senza, l'icona SVG si appoggia sulla linea di base del testo e risulta sfalsata. */
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+
+/* ==========================================================================
+   11. CHAT
+   ========================================================================== */
+
+/* Cronologia scorrevole: altezza massima legata allo schermo, poi scroll interno.
+   Il tabindex="0" nell'HTML permette di scorrerla anche con la tastiera. */
+#chat-panel {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;              /* nella chat scorre SOLO la cronologia: così c'è una barra di scorrimento sola */
+}
+
+.message-log {
+  position: relative;            /* i testi nascosti ai soli occhi (nomi degli autori) restano dentro l'area che scorre */
+  flex: 1;                       /* si prende tutta l'altezza rimasta, il modulo di invio resta in fondo */
+  min-height: 0;                 /* può restringersi quanto serve: il modulo di invio resta sempre visibile */
+  overflow-y: auto;
+  padding: var(--space-4);
+}
+
+/* Schermo molto basso (es. telefono in orizzontale): non c'è posto per un'area che scorre
+   dentro il pannello, quindi scorre il pannello intero. La barra resta comunque una sola. */
+@media (max-height: 34rem) {
+  #chat-panel {
+    overflow-y: auto;
+  }
+
+  .message-log {
+    flex: none;
+    overflow: visible;
+  }
+}
+
+/* Lista in colonna: align-self sui singoli messaggi decide da che lato stanno */
+.message-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* Fumetto */
+.message {
+  max-width: 75%;
+  padding: 0.55rem 0.95rem;
+  border-radius: 20px;
+  overflow-wrap: anywhere;       /* parole molto lunghe (es. un hash) vanno a capo invece di sforare */
+}
+
+.message--peer {
+  align-self: flex-start;
+  background: var(--bubble-peer);
+  border-bottom-left-radius: 6px; /* l'angolo verso chi parla è più "chiuso" */
+}
+
+.message--mine {
+  align-self: flex-end;
+  background: var(--bubble-mine);
+  border-bottom-right-radius: 6px;
+  color: #fff;
+}
+
+/* Testo e "meta" (orario e livello) affiancati, come in WhatsApp: se c'è posto la meta sta
+   sulla stessa riga del testo, in fondo a destra; se il testo è lungo, flex-wrap la manda
+   a capo, sotto, sempre a destra. align-items: flex-end allinea la meta all'ultima riga. */
+.message--mine,
+.message--peer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  column-gap: var(--space-3);
+  row-gap: var(--space-1);
+}
+
+/* Messaggi di fila dello stesso mittente: più vicini (2px invece di 8px, come in iMessage).
+   Il "+" seleziona il fumetto che viene subito dopo un altro dello stesso lato. */
+.message--mine + .message--mine,
+.message--peer + .message--peer {
+  margin-top: -6px;              /* lo spazio tra i fumetti è 8px (gap della lista): 8 - 6 = 2 */
+}
+
+/* Nel gruppo solo l'ultimo fumetto ha l'angolo "chiuso" verso chi parla; gli altri hanno
+   gli angoli interni appena smussati, così il gruppo sembra un blocco unico.
+   :has(+ ...) seleziona il fumetto che è seguito da uno dello stesso lato. */
+.message--mine:has(+ .message--mine) {
+  border-bottom-right-radius: 6px;
+}
+
+.message--mine + .message--mine {
+  border-top-right-radius: 6px;
+}
+
+.message--peer:has(+ .message--peer) {
+  border-bottom-left-radius: 6px;
+}
+
+.message--peer + .message--peer {
+  border-top-left-radius: 6px;
+}
+
+/* Orario, livello e stato dell'invio. margin-left: auto la spinge sempre a destra. */
+.message__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+  font-size: 0.8rem;
+  color: var(--color-muted);
+}
+
+.message--mine .message__meta {
+  justify-content: flex-end;
+}
+
+.message--mine .message__meta {
+  color: #fff;
+}
+
+/* Stato dell'invio sotto un mio messaggio: "Invio… circa 20 s" con l'icona che gira,
+   oppure "Non inviato: motivo". Non c'è una spunta "consegnato": il protocollo non lo prevede. */
+.message__state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.message__state .icon {
+  animation: spin 1s linear infinite;
+}
+
+/* Messaggio non inviato: fumetto rosso, l'icona di avviso resta ferma */
+.message--mine.message--failed {
+  background: var(--color-danger);
+}
+
+.message--failed .message__state {
+  font-weight: 600;
+}
+
+.message--failed .message__state .icon {
+  animation: none;
+}
+
+/* Pulsante "Salva" accanto a un file ricevuto */
+.message__save {
+  padding: 0.15rem 0.7rem;
+  font-size: 0.85rem;
+}
+
+/* Messaggio con file: una barra colorata a sinistra lo distingue */
+.message--file {
+  border-left: 0;
+  font-weight: 500;
+}
+
+/* Avvisi dell'applicazione (file sincronizzato, errori...): una riga centrale, senza fumetto */
+.message--system {
+  display: flex;
+  align-items: baseline;
+  align-self: center;
+  max-width: 100%;
+  gap: var(--space-2);
+  padding: 0.55rem 0.95rem;
+  border-radius: 0;
+  background: transparent;
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+
+/* Avviso da notare (mittente rifiutato, connessione persa, pad finito): in rosso */
+.message--alert {
+  color: var(--color-danger-text);
+}
+
+/* Separatore di giorno ("Oggi") */
+.message--day {
+  align-self: center;
+  max-width: 100%;
+  padding: 0.55rem 0.95rem;
+  border-radius: 0;
+  background: transparent;
+  font-size: 0.8rem;
+  color: var(--color-muted);
+  font-weight: 600;
+}
+
+/* --- Modulo di invio --- */
+
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);           /* uguale al margine interno: tutti gli spazi della zona sono 16px */
+  padding: var(--space-4);
+  border-top: 1px solid var(--color-border);
+  background: color-mix(in srgb, var(--color-surface-alt) 60%, var(--color-surface));
+}
+
+/* Livello: controllo segmentato a sinistra, descrizione a fianco (a capo se manca spazio) */
+.level-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+/* Il <fieldset> ha bordo e margini predefiniti: li azzeriamo, il disegno lo dà .seg */
+.level-picker {
+  flex: none;                    /* non si restringe: le tre scelte restano sempre in riga e senza andare a capo */
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.level-picker .seg__item {
+  white-space: nowrap;
+}
+
+/* Linea sottilissima verticale tra un livello e l'altro, nello spazio di 2px tra le scelte.
+   "+" = la scelta che ne ha un'altra subito a sinistra: la linea le sta a sinistra.
+   Come nei controlli di Apple, la linea sparisce accanto alla scelta attiva (che ha già la
+   tessera chiara) e torna, sfumando, quando la tessera si sposta. */
+.level-picker .seg__item + .seg__item::before {
+  content: "";
+  position: absolute;
+  top: 25%;
+  bottom: 25%;
+  left: -1.5px;                  /* a metà dello spazio di 2px */
+  width: 1px;
+  background: var(--separator);
+  transition: opacity 0.28s ease-in-out;
+}
+
+.level-picker .seg__item:has(input:checked)::before,
+.level-picker .seg__item:has(input:checked) + .seg__item::before {
+  opacity: 0;
+}
+
+.level-row .hint {
+  flex: 1 1 14rem;
+  margin: 0;
+}
+
+/* Costo stimato a L1: una riga sua, sotto la descrizione del livello */
+.level-row .chat-cost {
+  flex-basis: 100%;
+  font-weight: 500;
+}
+
+/* Riga di invio: graffetta, campo che si allarga, pulsante Invia */
+.composer__input {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.composer__input input[type="text"] {
+  flex: 1;
+  min-width: 0;                  /* permette al campo di restringersi invece di spingere i pulsanti fuori */
+  border-radius: 999px;
+  padding-inline: 1.1rem;
+}
+
+/* --- Guida ai livelli (finestra che si apre dal pulsante "?") --- */
+
+/* Il pulsante "?" accanto al selettore: occupa pochissimo spazio */
+.btn-help {
+  height: 2.75rem;
+  color: var(--color-primary-dark);
+}
+
+/* Il margine interno sta sul <form> e non sul <dialog>: così un clic che colpisce il
+   <dialog> stesso è per forza un clic sullo sfondo oscurato, e il JS può chiudere la finestra. */
+#help-dialog {
+  padding: 0;
+}
+
+#help-dialog form {
+  padding: var(--space-5);
+}
+
+/* Il riquadro grigio contiene i tre livelli e, in fondo, la nota che vale per tutti */
+.level-help {
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  background: var(--color-surface-alt);
+  border-radius: 14px;
+  font-size: 0.9rem;
+}
+
+.level-help dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;   /* colonna 1 larga quanto il badge, colonna 2 il resto */
+  margin: 0;
+}
+
+.level-help dt,
+.level-help dd {
+  margin: 0;
+}
+
+/* Lo spazio tra badge e testo è un margine interno del testo e non uno spazio tra le colonne:
+   così la linea che separa i livelli è continua da un bordo all'altro. */
+.level-help dd {
+  padding-left: var(--space-3);
+}
+
+/* Linea sottilissima tra un livello e l'altro: sta sopra il secondo e il terzo livello
+   (il dt e il dd che vengono dopo un altro dd), sulle due colonne. */
+.level-help dd ~ dt,
+.level-help dd ~ dt + dd {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--separator);
+}
+
+/* Nota in fondo al riquadro: separata dalla stessa linea, con un'icona e il testo più tenue */
+.level-help__note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--separator);
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+
+.level-help__note .icon {
+  flex: none;
+  margin-top: 0.15em;            /* allinea l'icona alla prima riga del testo */
+}
+
+/* ==========================================================================
+   12. CARTELLA CONDIVISA
+   ========================================================================== */
+
+/* --- Barra della cartella: percorso e azioni --- */
+.folder-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Il percorso è un riquadro con l'icona a sinistra; dentro c'è un campo a sola lettura
+   senza bordo né sfondo propri, così si può comunque selezionare e copiare. */
+.path {
+  display: flex;
+  flex: 1 1 14rem;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 0 var(--space-4);
+  background: var(--fill);
+  border-radius: 999px;
+  color: var(--color-muted);
+}
+
+.path input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-3) 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-text);
+}
+
+/* Il contorno del focus va sul riquadro, non sul campo interno */
+.path:focus-within {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.path input:focus-visible {
+  outline: none;
+}
+
+.folder-bar .btn-primary,
+.file-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* "Elimina file" nella barra: rosso tenue; nella finestra di conferma resta pieno */
+.file-actions .btn-danger {
+  background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+  border-color: transparent;
+  color: var(--color-danger-text);
+}
+
+.file-actions .btn-danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-danger) 20%, transparent);
+  border-color: transparent;
+}
+
+/* Mentre si sincronizza, l'icona del pulsante gira (classe messa dal JS) */
+.btn-icon.is-spinning .icon {
+  animation: spin 1s linear infinite;
+}
+
+/* --- Riga di stato e opzioni per i file nuovi --- */
+.folder-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-3);
+}
+
+.folder-sub .status {
+  flex-basis: 100%;              /* una riga tutta sua: se stesse accanto alle opzioni, un testo più lungo le farebbe saltare a capo */
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.folder-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  font-size: 0.9rem;
+}
+
+.folder-options label {
+  font-weight: 500;
+}
+
+.folder-options .switch {
+  font-weight: 400;
+}
+
+.folder-options select {
+  width: auto;                   /* nel resto del sito i select sono al 100%: qui basta la larghezza del contenuto */
+  padding: var(--space-1) var(--space-3);
+  border-color: transparent;
+  background: var(--fill);
+}
+
+/* Le voci del menu a tendina vogliono uno sfondo pieno, altrimenti nel tema scuro si leggono male */
+.folder-options option {
+  background: var(--color-surface);
+}
+
+/* Di norma l'elenco che si apre lo disegna il sistema e il CSS non può cambiarlo. Con
+   "appearance: base-select" il browser lo lascia disegnare a noi, ma resta un vero <select>: tastiera
+   e lettori di schermo funzionano come prima. I browser che non lo conoscono saltano tutto il
+   blocco @supports e mostrano l'elenco del sistema. */
+@supports (appearance: base-select) {
+  .folder-options select,
+  .folder-options select::picker(select) {
+    appearance: base-select;
+  }
+
+  .folder-options select {
+    align-items: center;
+    width: 9rem;                 /* larghezza fissa: altrimenti cambierebbe con il livello scelto, spostando gli interruttori */
+    cursor: pointer;
+  }
+
+  /* La freccia: disegnata con due bordi di un quadratino ruotato, gira quando l'elenco è aperto */
+  .folder-options select::picker-icon {
+    content: "";
+    width: 0.45rem;
+    height: 0.45rem;
+    margin-left: auto;
+    border: solid var(--color-muted);
+    border-width: 0 2px 2px 0;
+    transform: translateY(-2px) rotate(45deg);
+  }
+
+  .folder-options select:open::picker-icon {
+    transform: translateY(2px) rotate(225deg);
+  }
+
+  /* Il riquadro dell'elenco */
+  .folder-options select::picker(select) {
+    margin-block: var(--space-1);
+    padding: 4px;
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    box-shadow: 0 12px 40px rgb(0 0 0 / 25%);
+  }
+
+  .folder-options option {
+    gap: var(--space-2);
+    padding: 0.45rem var(--space-3);
+    border-radius: 10px;         /* raggio del riquadro meno il suo margine interno: le curve restano parallele */
+    background: transparent;
+    cursor: pointer;
+  }
+
+  /* Linea sottilissima tra un livello e l'altro, come nella guida ai livelli.
+     "option + option" è ogni voce che ne ha un'altra sopra: la linea le sta sopra, nello spazio
+     di 1px lasciato da margin-top, e rientra ai lati come il testo. */
+  .folder-options option + option {
+    position: relative;
+    margin-top: 1px;
+  }
+
+  .folder-options option + option::before {
+    content: "";
+    position: absolute;
+    top: -1px;
+    left: var(--space-3);
+    right: var(--space-3);
+    height: 1px;
+    background: var(--separator);
+  }
+
+  .folder-options option:hover,
+  .folder-options option:focus-visible {
+    background: var(--fill);
+  }
+
+  .folder-options option:focus-visible {
+    outline-offset: -3px;        /* contorno dentro la voce: fuori verrebbe tagliato dal riquadro */
+  }
+
+  .folder-options option:checked {
+    font-weight: 600;
+  }
+
+  .folder-options option::checkmark {
+    color: var(--color-primary-dark);
+  }
+
+  /* Apertura "a cascata": il riquadro si srotola verso il basso come una tendina e le voci compaiono
+     una dopo l'altra. Funziona come per le finestre: stato chiuso, stato aperto (:open) e
+     @starting-style come punto di partenza. clip-path "inset" ritaglia il riquadro: 100% in basso =
+     tutto nascosto; valori negativi = niente ritaglio, con margine per l'ombra. Solo se l'utente non
+     ha chiesto al sistema di ridurre le animazioni. */
+  @media (prefers-reduced-motion: no-preference) {
+    .folder-options select::picker(select) {
+      clip-path: inset(0 0 100% 0 round 14px);
+      transition: clip-path 0.14s ease-out, display 0.14s allow-discrete, overlay 0.14s allow-discrete;
+    }
+
+    .folder-options select:open::picker(select) {
+      clip-path: inset(-20px -40px -60px -40px round 14px);
+    }
+
+    /* Le voci partono un po' più in alto e trasparenti, e scendono al loro posto */
+    .folder-options option {
+      opacity: 0;
+      transform: translateY(-6px);
+      transition: opacity 0.12s ease-out, transform 0.12s ease-out, background-color 0.12s;
+    }
+
+    .folder-options select:open option {
+      opacity: 1;
+      transform: none;
+    }
+
+    /* Ritardo crescente: prima la 1ª voce, dopo 30 millesimi la 2ª, poi la 3ª. Il ritardo c'è solo in
+       apertura: in chiusura le voci spariscono tutte insieme */
+    .folder-options select:open option:nth-child(2) { transition-delay: 0.03s, 0.03s, 0s; }
+    .folder-options select:open option:nth-child(3) { transition-delay: 0.06s, 0.06s, 0s; }
+
+    @starting-style {
+      .folder-options select:open::picker(select) {
+        clip-path: inset(0 0 100% 0 round 14px);
+      }
+
+      .folder-options select:open option {
+        opacity: 0;
+        transform: translateY(-6px);
+      }
+    }
+  }
+}
+
+/* --- Azioni sul file selezionato e riepilogo --- */
+.file-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.file-actions__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.folder-summary {
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+
+/* --- Tabella dei file --- */
+
+/* Il contenitore scorre in orizzontale se la tabella è più larga dello schermo:
+   così a scorrere è la tabella, non l'intera pagina.
+   Sfondo grigio trasparente come il selettore dei livelli della chat (--fill), senza bordo. */
+.table-wrap {
+  margin-top: var(--space-3);
+  overflow-x: auto;
+  border-radius: var(--radius);
+  background: var(--fill);
+}
+
+table {
+  width: 100%;
+  min-width: 42rem;              /* sotto questa larghezza le colonne diventerebbero illeggibili: meglio scorrere */
+  border-collapse: collapse;     /* i bordi delle celle adiacenti si fondono in una linea sola */
+  font-size: 0.95rem;
+}
+
+th,
+td {
+  padding: var(--space-3) var(--space-4);
+  text-align: left;
+  border-bottom: 1px solid var(--separator);   /* stessa linea sottile usata tra i livelli */
+}
+
+thead th {
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
+/* Il nome del file è un <th scope="row"> per l'accessibilità, ma deve sembrare una cella normale */
+tbody th {
+  min-width: 14rem;              /* i nomi dei file non devono ridursi a una colonna stretta */
+  font-weight: 500;
+}
+
+.file-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.file-icon {
+  color: var(--color-muted);     /* l'icona del tipo di file */
+}
+
+tbody tr:last-child th,
+tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* Al passaggio del mouse la riga si scurisce un poco: un altro velo dello stesso grigio */
+tbody tr:hover {
+  background: var(--fill);
+}
+
+/* Riga con invio non riuscito: sfondo rosato */
+tbody tr[data-state="failed"] {
+  background: color-mix(in srgb, var(--color-danger) 12%, transparent);   /* velo rosso sopra il grigio */
+}
+
+/* Riga selezionata: la classe is-selected la mette il JS al clic. Sta dopo la regola
+   "failed" perché, a parità di peso, vince la regola scritta per ultima. */
+tbody tr.is-selected {
+  background: var(--accent-soft);
+}
+
+tbody tr:focus-visible {
+  outline-offset: -3px;          /* contorno dentro la riga: fuori verrebbe tagliato da overflow */
+}
+
+/* Stato di sincronizzazione: icona + testo. L'icona è un segnale oltre al colore: chi non
+   distingue i colori capisce lo stesso (WCAG 1.4.1). */
+/* Sotto il badge del livello: chi lo ha scelto ("scelto da te", "scelto da bob") */
+.level-by {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.75rem;
+  color: var(--color-muted);
+}
+
+.sync-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: 600;
+}
+
+.sync-state--ok      { color: var(--color-success-text); }
+.sync-state--failed  { color: var(--color-danger-text); }
+.sync-state--pending { color: var(--color-muted); }
+.sync-state--sending { color: var(--color-primary-dark); }
+
+.sync-state--sending .icon {
+  animation: spin 1s linear infinite;
+}
+
+/* --- Zona di trascinamento --- */
+.drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  margin-top: var(--space-4);
+  padding: var(--space-5);
+  background: var(--fill);
+  border: 1.5px dashed var(--fill-strong);
+  border-radius: var(--radius);
+  color: var(--color-muted);
+  font-weight: 500;
+}
+
+.drop .icon {
+  width: 2rem;
+  height: 2rem;
+}
+
+/* Con il mouse sopra o con un file trascinato sopra (classe is-over, messa dal JS) */
+.drop:hover:not(:disabled),
+.drop.is-over {
+  background: var(--accent-soft);
+  border-color: var(--color-primary);
+  color: var(--color-primary-dark);
+}
+
+/* ==========================================================================
+   13. FINESTRE DI DIALOGO (<dialog>)
+   Il browser centra già la finestra e oscura lo sfondo: noi ne definiamo
+   solo l'aspetto.
+   ========================================================================== */
+
+dialog {
+  width: min(32rem, calc(100% - 2rem));   /* mai più larga di 32rem, mai oltre i bordi dello schermo */
+  padding: var(--space-5);
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);               /* il <dialog> non eredita il colore dal body: va ridichiarato */
+  box-shadow: 0 20px 70px rgb(0 0 0 / 35%);
+}
+
+/* ::backdrop è lo sfondo oscurato dietro la finestra, creato dal browser */
+dialog::backdrop {
+  background: rgb(0 0 0 / 30%);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  backdrop-filter: blur(12px) saturate(160%);
+}
+
+/* Apertura e chiusura "a pop-up" di tutte le finestre, una il contrario dell'altra. Ci sono tre blocchi:
+   1. finestra CHIUSA: un po' più piccola e trasparente. È il punto d'arrivo della chiusura;
+   2. finestra APERTA ([open] lo mette il browser quando si apre): misura normale;
+   3. @starting-style: da dove parte l'apertura. Serve perché una finestra chiusa non è disegnata,
+      quindi il browser non avrebbe un aspetto di partenza.
+   Di norma una finestra chiusa sparisce subito: "display" e "overlay" con allow-discrete la tengono
+   visibile, sopra la pagina, finché la chiusura non è finita.
+   Con ease-out il movimento parte veloce e rallenta: in chiusura il testo svanisce subito. */
+dialog,
+dialog::backdrop {
+  opacity: 0;
+  transition: opacity 0.16s ease-out, transform 0.16s ease-out, display 0.16s allow-discrete, overlay 0.16s allow-discrete;
+}
+
+dialog {
+  transform: scale(0.85);
+}
+
+dialog[open],
+dialog[open]::backdrop {
+  opacity: 1;
+}
+
+dialog[open] {
+  transform: scale(1);
+}
+
+@starting-style {
+  dialog[open],
+  dialog[open]::backdrop {
+    opacity: 0;
+  }
+
+  dialog[open] {
+    transform: scale(0.85);
+  }
+}
+
+dialog h2 {
+  margin-bottom: var(--space-2);
+}
+
+dialog fieldset {
+  margin-top: var(--space-3);
+  padding: 0;
+  border: 0;
+}
+
+/* Un'opzione di livello è una "scheda" cliccabile: radio, badge e descrizione */
+.level-option {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin-top: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.level-option:hover {
+  background: var(--color-surface-alt);
+}
+
+/* :has() seleziona un elemento in base a ciò che contiene: qui, l'opzione
+   che contiene il radio spuntato prende il bordo colorato. */
+.level-option:has(input:checked) {
+  border-color: var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary) 8%, var(--color-surface));
+}
+
+/* Un livello che non si può scegliere (il peer ha scelto quello attuale e si può solo alzare) */
+.level-option:has(input:disabled) {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.level-option:has(input:disabled):hover {
+  background: transparent;
+}
+
+.level-option__desc {
+  flex-basis: 100%;              /* la descrizione va su una riga sua, sotto radio e badge */
+  padding-left: calc(1.1rem + var(--space-3));   /* allineata al badge: larghezza del radio + spazio */
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+
+dialog > form > .switch {
+  margin-top: var(--space-4);
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;     /* pulsanti a destra, come nelle finestre di sistema */
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+
+.dialog-actions button {
+  min-width: 6.5rem;
+  justify-content: center;
+  padding-block: 0.55rem;
+}
+
+
+/* ==========================================================================
+   14. RESPONSIVE
+   Approccio "desktop first": le regole sopra valgono per schermi larghi,
+   qui sotto le correzioni per schermi stretti. Una media query applica
+   le sue regole solo quando la condizione è vera.
+   ========================================================================== */
+
+@media (max-width: 40rem) {              /* 40rem = 640px con il testo a dimensione standard */
+
+  main {
+    padding: var(--space-3);
+  }
+
+  #setup-view {
+    padding: var(--space-4);
+  }
+
+  /* Barra del contatto: il pad va su una riga sua, a tutta larghezza */
+  .pad {
+    flex-basis: 100%;
+    max-width: none;
+    margin-left: 0;
+  }
+
+  /* Le due schede si dividono la larghezza: bersagli più grandi da toccare */
+  .tabbar {
+    gap: var(--space-2);
+  }
+
+  .tabs {
+    flex: 1;
+  }
+
+  .tabs [role="tab"] {
+    flex: 1;
+    justify-content: center;
+    padding-inline: var(--space-1);
+    gap: 0.35rem;
+    font-size: 0.85rem;
+    white-space: nowrap;
+  }
+
+  .message {
+    max-width: 90%;
+  }
+
+  /* Selettore del livello: su schermi stretti l'icona va sopra il nome, così le tre scelte stanno in riga */
+  .level-picker {
+    flex: 1 1 0;                 /* prende la riga lasciando posto al pulsante "?" */
+  }
+
+  .level-picker .seg {
+    width: 100%;
+  }
+
+  .level-row .hint {
+    flex-basis: 100%;            /* la descrizione va su una riga sua, sotto selettore e "?" */
+  }
+
+  .level-picker .seg__item {
+    flex-direction: column;
+    gap: 2px;
+    padding: var(--space-2) 2px;
+    font-size: 0.8rem;
+    white-space: normal;
+  }
+
+  /* La guida ai livelli passa da due colonne a una: badge sopra, testo sotto */
+  .level-help dl {
+    grid-template-columns: 1fr;
+    row-gap: var(--space-1);
+  }
+
+  /* Su una colonna la linea va solo sopra il badge, non anche sopra il testo */
+  .level-help dd {
+    padding-left: 0;
+  }
+
+  .level-help dd ~ dt + dd {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .dialog-actions button {
+    flex: 1;
+  }
+
+  .tabs [role="tab"] .icon {
+    display: none;
+  }
+
+  /* Meno margini nella riga di invio: il testo di esempio del campo si legge per intero */
+  .composer__input input[type="text"] {
+    padding-inline: 0.85rem;
+  }
+
+  .composer__input .btn-primary {
+    padding-inline: var(--space-3);
+  }
+}
+
+
+/* ==========================================================================
+   15. TEMA SCURO E PREFERENZE DELL'UTENTE
+   ========================================================================== */
+
+/* Tre casi:
+   1. nessuna scelta ("Sistema"): decide il sistema operativo, tramite la media query;
+   2. data-theme="dark" sull'elemento <html>: scuro forzato, qualunque sia il sistema;
+   3. data-theme="light": chiaro forzato (la media query è disattivata dal :not).
+   In ogni caso ridefiniamo SOLO le variabili: nessuna regola dei componenti cambia.
+   L'elenco delle variabili compare due volte perché CSS non permette di condividerlo
+   tra una media query e un normale selettore. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-bg: #000000;
+    --color-surface: #1c1c1e;
+    --color-surface-alt: #2c2c2e;
+    --color-border: #38383a;
+    --color-text: #f5f5f7;
+    --color-muted: #a1a1a6;
+
+    --color-primary-dark: #4da3ff;       /* usato per link, titoli e scheda attiva: qui deve essere chiaro */
+    --color-success-text: #30d158;
+    --color-danger-text: #ff6961;
+
+    --l1-bg: #3a2250;   --l1-text: #e5c8ff;   --l1-border: transparent;
+    --l2-bg: #102f52;   --l2-text: #b8dcff;   --l2-border: transparent;
+    --l3-bg: #0d3a35;   --l3-text: #9ff0e4;   --l3-border: transparent;
+
+    --shadow: 0 1px 3px rgb(0 0 0 / 40%), 0 12px 40px rgb(0 0 0 / 50%);
+
+    --fill: rgb(118 118 128 / 26%);
+    --fill-strong: rgb(118 118 128 / 40%);
+    --thumb: #636366;
+    --bubble-peer: #2c2c2e;
+  }
+}
+
+:root[data-theme="dark"] {
+  --color-bg: #000000;
+  --color-surface: #1c1c1e;
+  --color-surface-alt: #2c2c2e;
+  --color-border: #38383a;
+  --color-text: #f5f5f7;
+  --color-muted: #a1a1a6;
+
+  --color-primary-dark: #4da3ff;
+  --color-success-text: #30d158;
+  --color-danger-text: #ff6961;
+
+  --l1-bg: #3a2250;   --l1-text: #e5c8ff;   --l1-border: transparent;
+  --l2-bg: #102f52;   --l2-text: #b8dcff;   --l2-border: transparent;
+  --l3-bg: #0d3a35;   --l3-text: #9ff0e4;   --l3-border: transparent;
+
+  --shadow: 0 1px 3px rgb(0 0 0 / 40%), 0 12px 40px rgb(0 0 0 / 50%);
+
+  --fill: rgb(118 118 128 / 26%);
+  --fill-strong: rgb(118 118 128 / 40%);
+  --thumb: #636366;
+  --bubble-peer: #2c2c2e;
+}
+
+/* Con un tema forzato, anche gli elementi nativi (scrollbar, menu) devono seguirlo.
+   Senza questo, "chiaro" con sistema scuro avrebbe la pagina chiara ma le scrollbar scure. */
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"]  { color-scheme: dark; }
+
+/* Mentre cambia il tema (classe messa per un istante da theme.js) tutto cambia colore subito.
+   L'interruttore è escluso: il suo pallino deve continuare a scorrere. */
+.theme-switching *:not(.theme-toggle, .theme-toggle__knob) {
+  transition: none !important;
+}
+
+/* Chi ha attivato "riduci animazioni" nel sistema non vede le transizioni */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,                    /* "*" non comprende le parti create dal CSS né lo sfondo delle finestre: vanno scritti a parte */
+  *::after,
+  ::backdrop {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+
+/* ==========================================================================
+   16. INTERRUTTORE DEL TEMA
+   ========================================================================== */
+
+/* Interruttore a scorrimento: un "binario" a pillola con dentro un pallino che
+   scorre da sinistra (tema chiaro) a destra (tema scuro). Le dimensioni sono in rem
+   e legate tra loro: pallino 1.6 + 2 margini da 0.2 = altezza 2; corsa = 3.5 - 1.6 - 0.4 = 1.5. */
+.theme-toggle {
+  position: relative;            /* il pallino è posizionato rispetto al binario */
+  flex: none;
+  margin-left: auto;             /* in un flex spinge l'interruttore a destra: nella scheda di configurazione e nella barra delle schede */
+  width: 3.5rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  /* Colore pieno (non una tinta chiara): un componente dell'interfaccia deve avere
+     almeno 3:1 di contrasto con lo sfondo (WCAG 1.4.11), e il pallino bianco con il binario. */
+  background: var(--color-muted);
+  transition: none;              /* i pulsanti hanno una transizione di base: qui la togliamo finché non è pronto (vedi .is-ready) */
+  view-transition-name: theme-toggle;   /* lo separa dalla dissolvenza di tutta la pagina (vedi in fondo) */
+}
+
+/* Il pulsante generico cambia sfondo al passaggio del mouse: qui lo ridefiniamo noi */
+.theme-toggle:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-muted), black 15%);
+}
+
+/* "Acceso" (aria-checked="true") = tema scuro: binario blu.
+   Come per schede e pulsanti, lo stile segue l'attributo ARIA.
+   Blu più chiaro di --color-primary: su sfondo scuro quello normale non arriva a 3:1. */
+.theme-toggle[aria-checked="true"],
+.theme-toggle[aria-checked="true"]:hover:not(:disabled) {
+  background: #3b82f6;
+}
+
+.theme-toggle__knob {
+  position: absolute;
+  top: 0.2rem;
+  left: 0.2rem;
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(15 23 42 / 35%);
+}
+
+.theme-toggle[aria-checked="true"] .theme-toggle__knob {
+  transform: translateX(1.5rem);
+}
+
+/* La transizione si attiva solo dopo il primo disegno (classe aggiunta dal JS):
+   altrimenti, chi apre l'app in tema scuro vedrebbe il pallino scorrere ad ogni caricamento. */
+.theme-toggle.is-ready,
+.theme-toggle.is-ready .theme-toggle__knob {
+  transition: background-color 0.2s, transform 0.2s;
+}
+
+/* Icone con il solo contorno, colorate: sole ambra, luna blu scuro (il pallino è sempre bianco) */
+.theme-toggle__icon {
+  width: 1.05rem;
+  height: 1.05rem;
+  fill: none;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.theme-toggle__icon[data-icon="sun"]  { stroke: #d97706; }
+.theme-toggle__icon[data-icon="moon"] { stroke: #1e3a8a; }
+
+/* Quale icona mostrare lo decide l'attributo ARIA, senza JavaScript: sole se NON è
+   "acceso" (tema chiaro), luna se è acceso (tema scuro). Non si usa l'attributo hidden
+   perché lo standard HTML non lo ammette sugli elementi <svg> (lo segnala il validatore W3C). */
+.theme-toggle[aria-checked="true"] [data-icon="sun"],
+.theme-toggle:not([aria-checked="true"]) [data-icon="moon"] {
+  display: none;
+}
+
+/* --- Passaggio sfumato tra tema chiaro e scuro ---
+   La dissolvenza la avvia theme.js; qui se ne decidono durata e andamento.
+   L'interruttore ne è escluso: se ne mostra subito la versione "viva", così il pallino
+   continua a scorrere invece di sfumare da un lato all'altro. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.18s;
+  animation-timing-function: ease-in-out;
+}
+
+::view-transition-old(theme-toggle) {
+  display: none;
+}
+
+::view-transition-new(theme-toggle) {
+  animation: none;
+}

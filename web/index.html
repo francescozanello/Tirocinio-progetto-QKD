@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Chat e cartella condivisa tra due utenti, protette con chiavi QKD.">
+  <title>QKD Secure Chat</title>
+  <link rel="stylesheet" href="css/style.css">
+  <!-- Senza "defer": deve applicare il tema salvato PRIMA che la pagina venga disegnata,
+       altrimenti chi ha scelto il tema scuro vedrebbe per un attimo quello chiaro. -->
+  <script src="js/theme.js"></script>
+  <!-- Simulazione del backend: quando arriverà quello vero, qui si caricherà il file che parla con lui.
+       mock.js va prima di app.js: app.js usa l'oggetto che mock.js prepara. -->
+  <script src="js/mock.js" defer></script>
+  <script src="js/app.js" defer></script>
+</head>
+<body>
+
+  <!-- Sprite delle icone: ogni <symbol> si richiama altrove con <use href="#id">.
+       Sono disegnate con il solo contorno e prendono il colore del testo (currentColor).
+       Stanno nel file: nessuna libreria esterna, funzionano anche senza internet. -->
+  <svg class="icon-sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-shield" viewBox="0 0 24 24">
+      <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>
+      <circle cx="12" cy="11" r="1.6"/>
+      <path d="M12 12.6V15"/>
+    </symbol>
+    <symbol id="i-circle-check" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/>
+      <path d="M8 12.5l2.7 2.7L16 9.8"/>
+    </symbol>
+    <symbol id="i-alert-circle" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/>
+      <path d="M12 7.5v5.5M12 16.5v.01"/>
+    </symbol>
+    <symbol id="i-loader" viewBox="0 0 24 24">
+      <path d="M12 3a9 9 0 1 0 9 9"/>
+    </symbol>
+    <symbol id="i-broadcast" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="1.5"/>
+      <path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/>
+    </symbol>
+    <symbol id="i-plug" viewBox="0 0 24 24">
+      <path d="M9 3v5M15 3v5M7 8h10v3a5 5 0 0 1-10 0V8zM12 16v5"/>
+    </symbol>
+    <symbol id="i-help" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/>
+      <path d="M9.4 9.3a2.7 2.7 0 0 1 5.2 1c0 1.8-2.6 2.2-2.6 4M12 17.2v.01"/>
+    </symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24">
+      <path d="M9 6l6 6-6 6"/>
+    </symbol>
+    <symbol id="i-message-circle" viewBox="0 0 24 24">
+      <path d="M20 12a8 8 0 0 1-11.7 7.1L4 20l1-4.1A8 8 0 1 1 20 12z"/>
+    </symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24">
+      <path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>
+    </symbol>
+    <symbol id="i-paperclip" viewBox="0 0 24 24">
+      <path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/>
+    </symbol>
+    <symbol id="i-send" viewBox="0 0 24 24">
+      <path d="M21 3L10 14M21 3l-7 18-4-7-7-4 18-7z"/>
+    </symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24">
+      <rect x="5" y="11" width="14" height="9" rx="2"/>
+      <path d="M8 11V8a4 4 0 0 1 8 0v3"/>
+    </symbol>
+    <symbol id="i-lock-square" viewBox="0 0 24 24">
+      <rect x="4" y="4" width="16" height="16" rx="3"/>
+      <path d="M9.5 12.5V11a2.5 2.5 0 0 1 5 0v1.5"/>
+      <rect x="9" y="12.5" width="6" height="4" rx="0.8"/>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24">
+      <path d="M5 12.5l4.2 4.2L19 7"/>
+    </symbol>
+    <symbol id="i-external-link" viewBox="0 0 24 24">
+      <path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>
+    </symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24">
+      <path d="M20 11a8 8 0 0 0-14.5-3.5L4 9M4 4v5h5M4 13a8 8 0 0 0 14.5 3.5L20 15M20 20v-5h-5"/>
+    </symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24">
+      <path d="M12 5v14M5 12h14"/>
+    </symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24">
+      <path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17v3zM14.5 7.5l3 3"/>
+    </symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24">
+      <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>
+    </symbol>
+    <symbol id="i-cloud-upload" viewBox="0 0 24 24">
+      <path d="M7 18a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 9.5 4 4 0 0 1 17 18M12 12v7M9.5 14.5L12 12l2.5 2.5"/>
+    </symbol>
+    <symbol id="i-alert-triangle" viewBox="0 0 24 24">
+      <path d="M12 4l9 16H3L12 4zM12 10v4M12 17.2v.01"/>
+    </symbol>
+    <symbol id="i-circle" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/>
+    </symbol>
+    <symbol id="i-file-text" viewBox="0 0 24 24">
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5zM14 3v5h5M9 13h6M9 17h6"/>
+    </symbol>
+    <symbol id="i-file-table" viewBox="0 0 24 24">
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5zM14 3v5h5M8.5 13h7M8.5 17h7M12 11v8"/>
+    </symbol>
+    <symbol id="i-file-image" viewBox="0 0 24 24">
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5zM14 3v5h5M8 18l2.5-3 2 2 1.5-1.5L16 18"/>
+      <circle cx="9.5" cy="12" r="1"/>
+    </symbol>
+    <symbol id="i-file-zip" viewBox="0 0 24 24">
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5zM14 3v5h5M11 8h2M11 11h2M11 14h2M10.5 17h3v2h-3z"/>
+    </symbol>
+    <symbol id="i-file-code" viewBox="0 0 24 24">
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5zM14 3v5h5M10 13l-2 2 2 2M14 13l2 2-2 2"/>
+    </symbol>
+  </svg>
+
+  <!-- ===== Intestazione dell'applicazione (sempre visibile) ===== -->
+  <!-- Titolo della pagina: visibile solo ai lettori di schermo (a vista c'è il nome nella scheda) -->
+  <h1 class="visually-hidden">QKD Secure Chat</h1>
+
+  <main>
+
+    <!-- ===== Schermata 1: configurazione e registrazione (enrollment) ===== -->
+    <section id="setup-view" aria-labelledby="setup-title">
+      <div class="brand">
+        <div class="brand__logo">
+          <svg class="icon icon--lg" aria-hidden="true"><use href="#i-shield"/></svg>
+        </div>
+        <div>
+          <h2 id="setup-title" class="brand__name">QKD Secure Chat</h2>
+          <p class="brand__tagline">Messaggi e file protetti da chiavi quantistiche</p>
+        </div>
+
+        <!-- Interruttore del tema. role="switch" + aria-checked lo dichiarano come un
+           interruttore acceso/spento: "acceso" = tema scuro. All'apertura la pagina parte
+           dal tema del sistema; il JS imposta solo aria-checked e il CSS sceglie l'icona nel pallino.
+           Le icone sono SVG decorativi (aria-hidden): a descrivere l'interruttore è l'aria-label. -->
+      <button type="button" id="theme-toggle" class="theme-toggle" role="switch"
+              aria-checked="false" aria-label="Tema scuro">
+        <span class="theme-toggle__knob">
+          <!-- Sole: visibile nel tema chiaro -->
+          <svg class="theme-toggle__icon" data-icon="sun" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
+          </svg>
+          <!-- Luna: visibile nel tema scuro -->
+          <svg class="theme-toggle__icon" data-icon="moon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>
+          </svg>
+        </span>
+      </button>
+      </div>
+
+      <form id="setup-form" novalidate>
+
+        <!-- Chi sei: l'iscrizione si carica da sola (simulata). Il campo per cambiare
+             l'ID utente sta nelle impostazioni avanzate. -->
+        <div class="field">
+          <span class="field__label">Tu</span>
+          <p id="me-chip" class="chip chip--pending" role="status">
+            <svg class="icon" id="me-chip-icon" aria-hidden="true"><use href="#i-loader"/></svg>
+            <span id="me-chip-text">Caricamento dell'iscrizione…</span>
+          </p>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="peer-user">Parli con</label>
+          <input type="text" id="peer-user" name="peer_user" value="bob" required
+                 autocomplete="off" aria-describedby="peer-user-hint peer-user-error">
+          <p id="peer-user-hint" class="hint">Accetterai messaggi e file solo da questo utente.</p>
+          <p id="peer-user-error" class="field-error" hidden></p>
+        </div>
+
+        <!-- Modalità: due radio veri (la tastiera e il lettore di schermo funzionano da soli),
+             ma disegnati come un controllo segmentato. Il radio è invisibile e copre tutta l'etichetta. -->
+        <div class="field">
+          <span class="field__label" id="role-label">Modalità</span>
+          <div class="seg" role="radiogroup" aria-labelledby="role-label" aria-describedby="role-hint">
+            <label class="seg__item">
+              <input type="radio" name="role" value="host" checked>
+              <svg class="icon" aria-hidden="true"><use href="#i-broadcast"/></svg>
+              <span>Attendo la connessione</span>
+            </label>
+            <label class="seg__item">
+              <input type="radio" name="role" value="client">
+              <svg class="icon" aria-hidden="true"><use href="#i-plug"/></svg>
+              <span>Mi collego a un IP</span>
+            </label>
+          </div>
+          <p id="role-hint" class="hint">Uno dei due utenti attende, l'altro si collega al suo indirizzo IP.</p>
+        </div>
+
+        <!-- Compare solo se ci si collega a un peer (lo mostra il JS) -->
+        <div class="field" id="peer-ip-field" hidden>
+          <label class="field__label" for="peer-ip">Indirizzo IP del peer</label>
+          <input type="text" id="peer-ip" name="peer_ip" placeholder="es. 192.168.1.20"
+                 inputmode="decimal" autocomplete="off" disabled aria-describedby="peer-ip-error">
+          <p id="peer-ip-error" class="field-error" hidden></p>
+        </div>
+
+        <!-- Il resto è raccolto qui: di solito non serve toccarlo.
+             Se un campo di questo gruppo ha un errore, il JS apre il gruppo da solo. -->
+        <details class="adv">
+          <summary>
+            <svg class="icon adv__chevron" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+            Impostazioni avanzate
+          </summary>
+
+          <div class="adv__body">
+            <div class="field">
+              <label class="field__label" for="my-user">Il tuo ID utente</label>
+              <input type="text" id="my-user" name="my_user" value="alice" required
+                     autocomplete="username" aria-describedby="my-user-error">
+              <p id="my-user-error" class="field-error" hidden></p>
+            </div>
+
+            <div class="field">
+              <label class="field__label" for="sync-folder">Cartella condivisa</label>
+              <input type="text" id="sync-folder" name="folder"
+                     value="C:\Shared\alice" required spellcheck="false"
+                     aria-describedby="sync-folder-hint sync-folder-error">
+              <p id="sync-folder-hint" class="hint">Percorso sul computer dove gira l'applicazione. Se non esiste verrà creata.</p>
+              <p id="sync-folder-error" class="field-error" hidden></p>
+            </div>
+
+            <!-- Registrazione: metodo A (dal middleware) oppure metodo B (codice base64) -->
+            <div class="field">
+              <label class="field__label" for="mw-dir">Cartella dati del middleware</label>
+              <input type="text" id="mw-dir" name="mw_dir" value="../tesi/poc/mwA" spellcheck="false">
+              <button type="button" id="register-btn">Registrati dal middleware</button>
+            </div>
+
+            <p class="separator">oppure</p>
+
+            <div class="field">
+              <label class="field__label" for="enroll-blob">Codice di registrazione (base64)</label>
+              <textarea id="enroll-blob" name="enroll_blob" rows="3"
+                        spellcheck="false" placeholder="Incolla qui il codice ricevuto"></textarea>
+              <button type="button" id="load-blob-btn">Carica codice</button>
+            </div>
+
+            <!-- Esito della registrazione: aria-live lo fa leggere ai lettori di schermo quando cambia -->
+            <p id="enroll-status" class="status status--pending" role="status" aria-live="polite">
+              Caricamento dell'iscrizione…
+            </p>
+          </div>
+        </details>
+
+        <!-- Si abilita da solo quando l'iscrizione è caricata -->
+        <button type="submit" id="start-btn" class="btn-primary btn-block" disabled>
+          Avvia chat e sincronizzazione
+        </button>
+      </form>
+    </section>
+
+    <!-- ===== Schermata 2: applicazione principale (visibile dopo il setup) ===== -->
+    <section id="app-view" aria-labelledby="app-title" hidden>
+      <h2 id="app-title" class="visually-hidden">Applicazione</h2>
+
+      <!-- La "finestra" dell'app: schede in alto, poi il contatto con il pad L1, poi il pannello scelto -->
+      <div class="window">
+
+        <!-- Schede (pattern ARIA "tabs") -->
+        <!-- Barra delle schede. L'interruttore del tema ci viene spostato dal JS appena si entra nell'app.
+             Sta fuori dalla tablist: dentro una tablist ARIA ci devono essere solo schede. -->
+        <div class="tabbar">
+        <div class="tabs" role="tablist" aria-label="Sezioni dell'applicazione">
+          <button type="button" role="tab" id="tab-chat"
+                  aria-controls="chat-panel" aria-selected="true">
+            <svg class="icon" aria-hidden="true"><use href="#i-message-circle"/></svg>
+            Chat
+          </button>
+          <button type="button" role="tab" id="tab-folder"
+                  aria-controls="folder-panel" aria-selected="false" tabindex="-1">
+            <svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>
+            Cartella condivisa
+            <span class="tab__count"><span id="file-count">0</span><span class="visually-hidden"> file</span></span>
+          </button>
+        </div>
+        </div>
+
+        <!-- Contatto, stato della connessione e pad L1: visibile in entrambe le schede -->
+        <header class="peer-bar">
+          <div class="avatar" id="peer-avatar" aria-hidden="true">B</div>
+
+          <div class="peer-bar__info">
+            <p class="peer-bar__name" id="peer-name">bob</p>
+            <p id="connection-status" class="status status--success" role="status" aria-live="polite">
+              <span class="status__dot" aria-hidden="true"></span>
+              <span id="connection-text">Connesso</span>
+              <span class="peer-bar__me">&middot; tu sei <strong id="my-name">alice</strong></span>
+            </p>
+          </div>
+
+          <!-- <meter> rappresenta una misura dentro un intervallo noto (qui: byte di pad L1 rimasti).
+               I valori li dà il backend all'avvio. -->
+          <div class="pad">
+            <div class="pad__top">
+              <label for="l1-budget">Pad L1 residuo</label>
+              <span id="l1-budget-text">—</span>
+            </div>
+            <meter id="l1-budget" min="0" max="32768" low="6554" high="16384" optimum="32768"
+                   value="0">—</meter>
+          </div>
+        </header>
+
+        <!-- Pannello Chat -->
+        <section id="chat-panel" role="tabpanel" aria-labelledby="tab-chat">
+          <h3 class="visually-hidden">Chat</h3>
+
+          <!-- Cronologia: role="log" indica un'area a cui si aggiungono voci nel tempo.
+               Sta su un <div> che contiene la lista, perché HTML non ammette role="log" direttamente su <ol>. -->
+          <div id="message-log" class="message-log" role="log" aria-live="polite" aria-label="Messaggi" tabindex="0">
+            <!-- I messaggi li aggiunge il JS: la cronologia arriva dal backend all'avvio -->
+            <ol id="message-list" class="message-list"></ol>
+          </div>
+
+          <!-- Modulo di invio -->
+          <form id="chat-form" class="composer">
+
+            <!-- Livello del messaggio: tre radio veri disegnati come controllo segmentato.
+                 Il <fieldset> raggruppa i radio e permette di disattivarli tutti insieme. -->
+            <div class="level-row">
+              <fieldset id="chat-level-group" class="level-picker" aria-describedby="chat-level-desc">
+                <legend class="visually-hidden">Livello di protezione</legend>
+                <div class="seg">
+                  <label class="seg__item">
+                    <input type="radio" name="level" value="1">
+                    <svg class="icon" aria-hidden="true"><use href="#i-lock-square"/></svg>
+                    <span>L1 OTP</span>
+                  </label>
+                  <label class="seg__item">
+                    <input type="radio" name="level" value="2" checked>
+                    <svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>
+                    <span>L2 Ratchet</span>
+                  </label>
+                  <label class="seg__item">
+                    <input type="radio" name="level" value="3">
+                    <svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>
+                    <span>L3 PQ ibrido</span>
+                  </label>
+                </div>
+              </fieldset>
+              <!-- Apre in una finestra la spiegazione dei tre livelli -->
+              <button type="button" id="level-help-btn" class="btn-icon btn-help" aria-haspopup="dialog"
+                      aria-label="Cosa significano i livelli?" title="Cosa significano i livelli?">
+                <svg class="icon" aria-hidden="true"><use href="#i-help"/></svg>
+              </button>
+              <!-- Descrizione del livello scelto: il JS la aggiorna quando cambia la selezione -->
+              <p id="chat-level-desc" class="hint">
+                Veloce (circa 1 s) per messaggi e file di qualsiasi dimensione. Non consuma il pad L1.
+              </p>
+              <!-- Costo stimato del messaggio a L1: compare solo con L1 scelto e del testo scritto -->
+              <p id="chat-cost" class="hint chat-cost" hidden></p>
+            </div>
+
+            <div class="composer__input">
+              <label for="chat-message" class="visually-hidden">Messaggio</label>
+              <!-- Il vero selettore di file è nascosto: il pulsante con la graffetta lo apre via JS -->
+              <input type="file" id="chat-file" name="file" aria-label="Seleziona il file da inviare" hidden>
+              <button type="button" id="send-file-btn" class="btn-icon" aria-label="Invia un file" title="Invia un file">
+                <svg class="icon" aria-hidden="true"><use href="#i-paperclip"/></svg>
+              </button>
+              <input type="text" id="chat-message" name="message"
+                     placeholder="Scrivi un messaggio" autocomplete="off" required>
+              <button type="submit" id="send-btn" class="btn-primary">
+                <svg class="icon" aria-hidden="true"><use href="#i-send"/></svg>
+                Invia
+              </button>
+            </div>
+          </form>
+        </section>
+      <!-- Pannello Cartella condivisa -->
+      <section id="folder-panel" role="tabpanel" aria-labelledby="tab-folder" hidden>
+        <h3 class="visually-hidden">Cartella condivisa</h3>
+
+        <!-- Barra della cartella: percorso (sola lettura) e azioni -->
+        <div class="folder-bar">
+          <div class="path">
+            <svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>
+            <label for="folder-path" class="visually-hidden">Posizione della cartella condivisa</label>
+            <input type="text" id="folder-path" name="folder_path" value="C:\Shared\alice" readonly>
+          </div>
+          <button type="button" id="open-folder-btn" class="btn-icon" aria-label="Apri la cartella" title="Apri la cartella">
+            <svg class="icon" aria-hidden="true"><use href="#i-external-link"/></svg>
+          </button>
+          <button type="button" id="change-folder-btn" class="btn-icon" aria-label="Cambia cartella" title="Cambia cartella">
+            <svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg>
+          </button>
+          <button type="button" id="sync-now-btn" class="btn-icon" aria-label="Sincronizza ora" title="Sincronizza ora">
+            <svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>
+          </button>
+          <!-- Selettore di file vero e proprio: nascosto, lo apre il pulsante (via JS) -->
+          <input type="file" id="folder-file-input" multiple hidden
+                 aria-label="Seleziona i file da aggiungere alla cartella condivisa">
+          <button type="button" id="add-files-btn" class="btn-primary">
+            <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>
+            Aggiungi file
+          </button>
+        </div>
+
+        <!-- Stato della cartella su una riga sua; sotto, le opzioni per i file nuovi -->
+        <div class="folder-sub">
+          <p id="folder-status" class="status status--success" role="status" aria-live="polite">
+            <span class="status__dot" aria-hidden="true"></span>
+            <span id="folder-status-text">Sincronizzata</span>
+          </p>
+
+          <div class="folder-options">
+            <label for="default-level">Livello dei nuovi file</label>
+            <select id="default-level" name="default_level">
+              <option value="1">L1 OTP</option>
+              <option value="2" selected>L2 Ratchet</option>
+              <option value="3">L3 PQ ibrido</option>
+            </select>
+
+            <label class="switch">
+              <input type="checkbox" id="ask-on-add" name="ask_on_add" checked>
+              Chiedi ogni volta
+            </label>
+
+            <label class="switch">
+              <input type="checkbox" id="auto-sync" name="auto_sync" checked>
+              Sincronizzazione automatica
+            </label>
+          </div>
+        </div>
+
+        <!-- Azioni sul file selezionato (attive solo con una riga selezionata) e riepilogo -->
+        <div class="file-actions">
+          <div class="file-actions__buttons" role="toolbar" aria-label="Azioni sul file selezionato">
+            <button type="button" id="delete-file-btn" class="btn-danger" disabled>
+              <svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>
+              Elimina file
+            </button>
+            <!-- Apre il dialog di scelta del livello -->
+            <button type="button" id="change-level-btn" disabled>
+              <svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>
+              Cambia livello…
+            </button>
+          </div>
+
+          <p id="folder-summary" class="folder-summary">
+            <span id="folder-count">0 file</span> &middot; Dimensione totale: <span id="folder-total">0 B</span> &middot; Ultimo controllo: <time id="folder-checked" datetime="2026-11-19T23:45:00">23:45:00</time>
+          </p>
+        </div>
+
+        <!-- Tabella dei file -->
+        <div class="table-wrap">
+          <table id="file-table">
+            <caption class="visually-hidden">File della cartella condivisa</caption>
+            <thead>
+              <tr>
+                <th scope="col">Nome</th>
+                <th scope="col">Livello</th>
+                <th scope="col">Dimensione</th>
+                <th scope="col">Ultima modifica</th>
+                <th scope="col">Stato</th>
+              </tr>
+            </thead>
+            <tbody id="file-table-body">
+              <!-- Le righe le crea il JS con i dati del backend. Ogni riga ha:
+                   data-setby: chi ha impostato il livello attuale ("me" o "peer"): solo lui può abbassarlo;
+                   data-state: stato di sincronizzazione ("ok", "pending", "sending" o "failed"). -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Zona di trascinamento: è un vero pulsante, quindi si usa anche con tastiera (apre il selettore di file) -->
+        <button type="button" id="drop-zone" class="drop">
+          <svg class="icon" aria-hidden="true"><use href="#i-cloud-upload"/></svg>
+          <span>Trascina qui i file per condividerli con <strong id="drop-peer">bob</strong></span>
+        </button>
+      </section>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ===== Finestre di dialogo (fuori da <main>, si aprono sopra la pagina) ===== -->
+  <!-- Dialog 1: scelta del livello, sia per i file nuovi sia per "Cambia livello…".
+       <dialog> è un elemento nativo: il JS lo apre con .showModal() e il browser
+       gestisce da solo sfondo oscurato, blocco della pagina sotto e tasto Esc. -->
+  <dialog id="level-dialog" aria-labelledby="level-dialog-title">
+    <form method="dialog" id="level-form">
+      <h2 id="level-dialog-title">Livello di protezione QKD</h2>
+      <p id="level-dialog-subtitle">Scegli il livello per <strong id="level-dialog-target">questo file</strong>:</p>
+      <!-- Regola dei livelli (articolo, §3.3), mostrata solo quando si cambia il livello di un file:
+           è il momento in cui serve. Il JS toglie hidden solo in quel caso. -->
+      <p id="level-dialog-rule" class="hint" hidden>
+        Puoi alzarlo quando vuoi; abbassarlo può farlo solo chi lo ha impostato.
+      </p>
+
+      <fieldset>
+        <legend class="visually-hidden">Livello di protezione</legend>
+
+        <label class="level-option">
+          <input type="radio" name="dialog_level" value="1">
+          <span class="badge badge--l1"><svg class="icon icon--sm" aria-hidden="true"><use href="#i-lock-square"/></svg>L1 OTP</span>
+          <span class="level-option__desc">Il livello più alto, ma lento e a consumo: usa il pad L1. Adatto solo a file piccoli e sensibili (pochi KB).</span>
+        </label>
+
+        <label class="level-option">
+          <input type="radio" name="dialog_level" value="2" checked>
+          <span class="badge badge--l2"><svg class="icon icon--sm" aria-hidden="true"><use href="#i-lock"/></svg>L2 Ratchet</span>
+          <span class="level-option__desc">Veloce (circa 1 s), per documenti di qualsiasi dimensione.</span>
+        </label>
+
+        <label class="level-option">
+          <input type="radio" name="dialog_level" value="3">
+          <span class="badge badge--l3"><svg class="icon icon--sm" aria-hidden="true"><use href="#i-shield"/></svg>L3 PQ ibrido</span>
+          <span class="level-option__desc">Come L2, con recupero dopo la compromissione del dispositivo.</span>
+        </label>
+      </fieldset>
+
+      <!-- Costo stimato dei file nuovi a L1: lo scrive il JS quando L1 è spuntato -->
+      <p id="level-dialog-cost" class="hint" hidden></p>
+
+      <label class="switch">
+        <input type="checkbox" name="remember" value="1">
+        Ricorda la scelta e non chiedermelo più
+      </label>
+
+      <!-- Con method="dialog" il pulsante chiude la finestra; il suo value diventa dialog.returnValue -->
+      <div class="dialog-actions">
+        <button type="submit" value="cancel" formnovalidate>Annulla</button>
+        <button type="submit" value="ok" class="btn-success">OK</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Dialog 2: conferma di eliminazione -->
+  <dialog id="delete-dialog" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-desc">
+    <form method="dialog" id="delete-form">
+      <h2 id="delete-dialog-title">Eliminare il file?</h2>
+      <p id="delete-dialog-desc">
+        Vuoi eliminare <strong id="delete-dialog-file">users.json</strong> dalla cartella condivisa?
+        <br>Il file verrà eliminato <strong>anche dalla cartella del tuo peer</strong>.
+      </p>
+
+      <div class="dialog-actions">
+        <button type="submit" value="cancel" autofocus>Annulla</button>
+        <button type="submit" value="delete" class="btn-danger">Elimina</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Dialog 3: spiegazione dei tre livelli (si apre dal pulsante "?" nella chat).
+       Una finestra al posto di un riquadro nella pagina: non ruba spazio alla chat sugli schermi piccoli. -->
+  <dialog id="help-dialog" aria-labelledby="help-dialog-title">
+    <form method="dialog">
+      <h2 id="help-dialog-title">Cosa significano i livelli?</h2>
+      <div class="level-help">
+        <dl>
+          <dt><span class="badge badge--l1"><svg class="icon icon--sm" aria-hidden="true"><use href="#i-lock-square"/></svg>L1 OTP</span></dt>
+          <dd>Il livello più alto: la sua sicurezza non dipende da quanto è potente chi attacca,
+            nemmeno con computer quantistici. Ma è lento (un file da 1 KiB impiega circa 20 s)
+            e consuma il pad L1 in proporzione ai dati: con il pad predefinito bastano circa
+            15 KiB di messaggi. Usalo solo per elementi piccoli e sensibili, come chiavi e password.
+            Se il dispositivo viene compromesso, il pad rimasto è esposto.</dd>
+
+          <dt><span class="badge badge--l2"><svg class="icon icon--sm" aria-hidden="true"><use href="#i-lock"/></svg>L2 Ratchet</span></dt>
+          <dd>Cifratura AES-256 con <i>forward secrecy</i>: se una chiave viene scoperta,
+            i messaggi passati restano protetti. Circa 1 s per messaggio o file, di qualunque
+            dimensione. Non consuma il pad L1.</dd>
+
+          <dt><span class="badge badge--l3"><svg class="icon icon--sm" aria-hidden="true"><use href="#i-shield"/></svg>L3 PQ ibrido</span></dt>
+          <dd>Come L2, in più si "ripara" da solo dopo una compromissione del dispositivo,
+            grazie a uno scambio di chiavi ibrido periodico (classico e post-quantistico).</dd>
+        </dl>
+        <!-- Nota che vale per tutti e tre i livelli (paper, sezioni 1 e 5: i due siti fidati vedono le chiavi) -->
+        <p class="level-help__note">
+          <svg class="icon icon--sm" aria-hidden="true"><use href="#i-alert-circle"/></svg>
+          <span>Nessun livello nasconde i dati ai due siti fidati che consegnano le chiavi.</span>
+        </p>
+      </div>
+      <div class="dialog-actions">
+        <button type="submit" value="close" class="btn-primary" autofocus>Chiudi</button>
+      </div>
+    </form>
+  </dialog>
+
+</body>
+</html>
