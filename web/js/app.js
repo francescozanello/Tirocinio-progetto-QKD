@@ -33,7 +33,7 @@
     return document.getElementById(id);
   }
 
-  // Nomi dei tre livelli di protezione, gli stessi dell'HTML e dell'app originale.
+  // Nomi dei tre livelli di protezione
   var LEVEL_LABELS = {
     1: "L1 OTP",
     2: "L2 Ratchet",
@@ -853,13 +853,47 @@
     });
   }
 
-  $("load-blob-btn").addEventListener("click", function () {
-    var blob = $("enroll-blob").value.trim();
+  // Carica il codice scritto nel campo. La usano sia "Carica codice" sia "Carica da file…":
+  // il controllo del formato base64 lo fa il backend, quindi l'errore è lo stesso nei due casi.
+  function loadBlobFromField() {
+    var blob = $("enroll-blob").value.trim();   // trim toglie spazi e "a capo" all'inizio e alla fine
     if (blob === "") {
       setEnrollment("error", "Incolla prima il codice di registrazione.");
       return;
     }
     enrollWith(backend.enrollFromBlob(blob));
+  }
+
+  $("load-blob-btn").addEventListener("click", loadBlobFromField);
+
+  // "Carica da file…": il pulsante apre la finestra di scelta del file del sistema, cioè il
+  // campo <input type="file"> nascosto. Un browser non può leggere i file del computer da solo:
+  // legge solo quello che l'utente sceglie in questa finestra.
+  $("blob-file-btn").addEventListener("click", function () {
+    $("blob-file").click();
+  });
+
+  // Quando l'utente ha scelto un file (evento "change"):
+  //   1. file.text() lo legge come testo (è una Promise: il risultato arriva dopo);
+  //   2. il testo va nel campo, così si vede cosa è stato caricato;
+  //   3. l'evento "input" fa crescere il campo anche nei browser senza field-sizing;
+  //   4. si carica il codice come con "Carica codice".
+  $("blob-file").addEventListener("change", function () {
+    var input = $("blob-file");
+    var file = input.files[0];
+    if (!file) {
+      return;                                     // finestra chiusa senza scegliere niente
+    }
+    file.text().then(function (text) {
+      var area = $("enroll-blob");
+      area.value = text.trim();
+      area.dispatchEvent(new Event("input"));
+      loadBlobFromField();
+    }, function () {
+      setEnrollment("error", "Non riesco a leggere il file " + file.name + ".");
+    });
+    // Svuota la scelta: così si può ricaricare lo stesso file (altrimenti "change" non scatta)
+    input.value = "";
   });
 
   // --- Invio del modulo: ingresso nell'app ---

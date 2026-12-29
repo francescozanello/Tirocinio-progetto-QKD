@@ -238,7 +238,14 @@
               <label class="field__label" for="enroll-blob">Codice di registrazione (base64)</label>
               <textarea id="enroll-blob" name="enroll_blob" rows="3"
                         spellcheck="false" placeholder="Incolla qui il codice ricevuto"></textarea>
-              <button type="button" id="load-blob-btn">Carica codice</button>
+              <!-- Due modi di caricare il codice: quello scritto nel campo, oppure un file di testo
+                   (per esempio alice.blob). Il campo <input type="file"> è nascosto (hidden):
+                   lo apre il pulsante "Carica da file…", che ha un aspetto uguale agli altri. -->
+              <div class="field__actions">
+                <button type="button" id="load-blob-btn">Carica codice</button>
+                <button type="button" id="blob-file-btn">Carica da file…</button>
+              </div>
+              <input type="file" id="blob-file" accept=".blob,.txt,text/plain" hidden>
             </div>
 
             <!-- Esito della registrazione: aria-live lo fa leggere ai lettori di schermo quando cambia -->

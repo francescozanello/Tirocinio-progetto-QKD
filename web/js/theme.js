@@ -3,7 +3,7 @@
 // Comportamento:
 //  - All'apertura la pagina usa il tema del sistema operativo (nessun attributo su <html>,
 //    decide la media query prefers-color-scheme nel CSS).
-//  - Il pulsante alterna chiaro <-> scuro. La scelta viene scritta come <html data-theme="...">
+//  - Il pulsante alterna chiaro o scuro. La scelta viene scritta come <html data-theme="...">
 //    (che nel CSS prevale sul sistema) e salvata nel browser (localStorage).
 //  - Finché l'utente non ha mai cliccato, se cambia il tema del sistema la pagina lo segue.
 
@@ -11,7 +11,7 @@
   "use strict";
 
   var STORAGE_KEY = "qkd-theme";
-  var root = document.documentElement; // l'elemento <html>
+  var root = document.documentElement; 
   var systemDark = window.matchMedia("(prefers-color-scheme: dark)");
 
   // localStorage può non essere disponibile (navigazione privata, dati bloccati):
